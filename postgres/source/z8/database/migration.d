@@ -5,7 +5,7 @@ import std.string : startsWith;
 import z8.runtime;
 import z8.database.catalog;
 import z8.database.compare;
-import z8.database.metadata : z8_postgres_sync_registry;
+import z8.database.metadata : z8_postgres_reconcile_registry;
 import z8.database.plan : quoteIdentifier;
 import z8.database.postgres : Z8PostgresConnection, Z8PostgresException;
 import z8.database.connection : Z8PostgresDatabase;
@@ -231,7 +231,7 @@ private string[] applyAdditiveSchema(Z8PostgresConnection db, wstring schema, Z8
         auto recordsTables = syncRegistry ? tables : created;
         foreach (table; recordsTables) z8_postgres_ensure_null_record(db, schema, table);
         foreach (table; recordsTables) z8_postgres_apply_static_records(db, schema, table, registry);
-        if (syncRegistry) z8_postgres_sync_registry(db, schema, registry);
+        if (syncRegistry) z8_postgres_reconcile_registry(db, schema, registry, names);
         foreach (index, table; tables) {
             auto actual = z8_postgres_describe_table(db, schema, names[index]);
             foreach (sql; z8_postgres_plan_add_indexes(schema, table, actual)) { db.execute(sql); applied ~= sql; }

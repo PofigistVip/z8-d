@@ -341,11 +341,11 @@ records in existing tables alone. Both functions return DDL statements after
 commit; record initialization is not included in that list. Creating the Roles
 table requires a registry and its access tables. Registry metadata synchronization
 remains a separate operation for these two APIs.
-`z8_postgres_reconcile_registered` combines schema updates with
-`z8_postgres_sync_registry` in the same transaction. It takes the runtime registry
-and any additional platform tables, creates missing registered tables, and
-updates table, field, request, entry and job metadata. Existing permission
-settings and schedules are preserved; obsolete entries are not removed. When
+`z8_postgres_reconcile_registered` updates the schema and registry metadata in
+one transaction. It creates missing tables and refreshes table, field, request,
+entry and job metadata. It removes obsolete table, field and request metadata
+after deleting the associated role grants. It preserves active grants and the
+metadata for additional platform tables supplied by the host. When
 `SystemSettings` exists, it also saves the version number and JSON details for
 the registered and supplied platform tables in the same transaction. As in
 the original schema generator, null and declared static records are checked for

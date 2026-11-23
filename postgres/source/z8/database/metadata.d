@@ -1,5 +1,7 @@
 module z8.database.metadata;
 
+import std.algorithm.iteration : joiner, map;
+import std.array : join;
 import std.conv : to;
 import z8.runtime;
 import z8.database.plan : quoteIdentifier;
@@ -11,9 +13,53 @@ private Z8PostgresParameter textParameter(wstring value) {
 }
 private Z8PostgresParameter guidParameter(Z8Guid value) { return Z8PostgresParameter.value(z8_guid_to_string(value).to!string); }
 
-// Synchronize additions and metadata updates from the host registry. Existing
-// role permissions are preserved; removal of obsolete entries is not performed.
+private Z8PostgresParameter retainedRegistryKeys(Keys)(Keys keys) {
+    return Z8PostgresParameter.value("{" ~ keys.map!(key => z8_guid_to_string(key).to!string).join(",") ~ "}");
+}
+
+// Java DestroyAction preserves the null records installed by schema bootstrap.
+private enum nonNullRecord = `"RecordId" <> '00000000-0000-0000-0000-000000000000'::uuid`;
+
+private void clearObsoleteTablesAndFields(Z8PostgresConnection db, string ns, Z8RuntimeRegistration[] tables, wstring[] schemaTableNames) {
+    auto schemaTableKeys = retainedRegistryKeys(schemaTableNames.map!(name => z8_guid_create_name(name)));
+    auto registeredTableKeys = retainedRegistryKeys(tables.map!(table => table.key));
+    auto fields = tables.map!(table => table.fields).joiner;
+    auto fieldKeys = retainedRegistryKeys(fields.map!(field => field.key));
+    enum obsoleteTable = nonNullRecord ~ ` AND "RecordId" <> ALL($1::uuid[]) AND "RecordId" <> ALL($2::uuid[])`;
+    auto obsoleteTables = `SELECT "RecordId" FROM ` ~ ns ~ `."SystemTables" WHERE ` ~ obsoleteTable;
+    auto obsoleteField = nonNullRecord ~ ` AND ("Table" IN (` ~ obsoleteTables ~ `) OR (` ~
+        `"Table" = ANY($2::uuid[]) AND "RecordId" <> ALL($3::uuid[])))`;
+    auto tableParameters = [schemaTableKeys, registeredTableKeys];
+    auto fieldParameters = tableParameters ~ fieldKeys;
+
+    db.execute("DELETE FROM " ~ ns ~ `."SystemRoleTableAccess" WHERE ` ~ nonNullRecord ~
+        ` AND "Table" IN (` ~ obsoleteTables ~ ")", tableParameters);
+    db.execute("DELETE FROM " ~ ns ~ `."SystemRoleFieldAccess" WHERE ` ~ nonNullRecord ~ ` AND "Field" IN (` ~
+        `SELECT "RecordId" FROM ` ~ ns ~ `."SystemFields" WHERE ` ~ obsoleteField ~ ")", fieldParameters);
+    db.execute("DELETE FROM " ~ ns ~ `."SystemFields" WHERE ` ~ obsoleteField, fieldParameters);
+    db.execute("DELETE FROM " ~ ns ~ `."SystemTables" WHERE ` ~ obsoleteTable, tableParameters);
+}
+
+private void clearObsoleteRequests(Z8PostgresConnection db, string ns, Z8RuntimeRegistration[] requests) {
+    auto requestKeys = retainedRegistryKeys(requests.map!(request => request.key));
+    enum obsoleteRequest = nonNullRecord ~ ` AND "RecordId" <> ALL($1::uuid[])`;
+    db.execute("DELETE FROM " ~ ns ~ `."SystemRoleRequestAccess" WHERE ` ~ nonNullRecord ~ ` AND "Request" IN (` ~
+        `SELECT "RecordId" FROM ` ~ ns ~ `."SystemRequests" WHERE ` ~ obsoleteRequest ~ ")", [requestKeys]);
+    db.execute("DELETE FROM " ~ ns ~ `."SystemRequests" WHERE ` ~ obsoleteRequest, [requestKeys]);
+}
+
+// Bootstrap and direct callers may supply a partial registry.
 void z8_postgres_sync_registry(Z8PostgresConnection db, wstring schema, Z8RuntimeRegistry registry) {
+    syncRegistry(db, schema, registry, false, null);
+}
+
+package(z8.database) void z8_postgres_reconcile_registry(Z8PostgresConnection db, wstring schema, Z8RuntimeRegistry registry,
+                                                      wstring[] schemaTableNames) {
+    syncRegistry(db, schema, registry, true, schemaTableNames);
+}
+
+private void syncRegistry(Z8PostgresConnection db, wstring schema, Z8RuntimeRegistry registry,
+                          bool removeObsolete, wstring[] schemaTableNames) {
     if (db is null || db.isClosed()) throw new Z8PostgresException("PostgreSQL connection is closed");
     if (registry is null) throw new Z8PostgresException("application registry is required");
     auto ns = quoteIdentifier(schema);
@@ -23,10 +69,13 @@ void z8_postgres_sync_registry(Z8PostgresConnection db, wstring schema, Z8Runtim
         z8_postgres_lock_schema(db, schema);
         db.execute("SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext($1)::bigint)",
             [Z8PostgresParameter.value("z8.registry." ~ schema.to!string)]);
+        auto tables = registry.tables();
+        auto requests = registry.requests();
+        if (removeObsolete) clearObsoleteTablesAndFields(db, ns, tables, schemaTableNames);
         auto roles = db.execute("SELECT \"RecordId\"::text, COALESCE(\"Read\",0)::text, COALESCE(\"Write\",0)::text, " ~
             `COALESCE("Create",0)::text, COALESCE("Copy",0)::text, COALESCE("Destroy",0)::text, COALESCE("Execute",0)::text FROM ` ~
             ns ~ `."SystemRoles" WHERE "RecordId" <> '00000000-0000-0000-0000-000000000000'::uuid`);
-        foreach (table; registry.tables()) {
+        foreach (table; tables) {
             auto tableId = guidParameter(table.key);
             auto params = [tableId, textParameter(table.name), textParameter(table.description), textParameter(table.classId), textParameter(table.displayName)];
             auto inserted = db.execute("INSERT INTO " ~ ns ~ `."SystemTables" ("RecordId", "Name", "Description", "Class", "Display Name", "Lock") ` ~
@@ -61,7 +110,8 @@ void z8_postgres_sync_registry(Z8PostgresConnection db, wstring schema, Z8Runtim
                 }
             }
         }
-        foreach (request; registry.requests()) {
+        if (removeObsolete) clearObsoleteRequests(db, ns, requests);
+        foreach (request; requests) {
             auto requestId = guidParameter(request.key);
             auto params = [requestId, textParameter(request.displayName), textParameter(request.classId)];
             auto inserted = db.execute("INSERT INTO " ~ ns ~ `."SystemRequests" ("RecordId", "Name", "Class", "Lock") ` ~
