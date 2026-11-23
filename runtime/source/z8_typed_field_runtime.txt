@@ -167,6 +167,8 @@ void z8_bind_builtin_typed_fields() {
     z8_register_value_field!wstring(z8_text_field_name, &z8_string_field_new);
     z8_native_bind(z8_integer_field_name ~ ".z8cast_sql_int"w, &z8_integer_field_sql);
     z8_native_bind(z8_string_field_name ~ ".z8cast_sql_string"w, &z8_string_field_sql);
+    z8_native_bind(z8_string_field_name ~ ".m_isEmpty"w,
+        (Z8Object self) => z8_sql_string_isEmpty(z8_string_field_sql(self)));
     z8_native_bind(z8_bool_field_name ~ ".z8cast_sql_bool"w, &z8_bool_field_sql);
     z8_native_bind(z8_decimal_field_name ~ ".z8cast_sql_decimal"w, &z8_decimal_field_sql);
     z8_native_bind(z8_guid_field_name ~ ".z8cast_sql_guid"w, &z8_guid_field_sql);
@@ -175,6 +177,8 @@ void z8_bind_builtin_typed_fields() {
     z8_native_bind(z8_binary_field_name ~ ".z8cast_sql_binary"w, &z8_binary_field_sql);
     z8_native_bind(z8_geometry_field_name ~ ".z8cast_sql_geometry"w, &z8_geometry_field_sql);
     z8_native_bind(z8_text_field_name ~ ".z8cast_sql_string"w, &z8_text_field_sql);
+    z8_native_bind(z8_text_field_name ~ ".m_isEmpty"w,
+        (Z8Object self) => z8_sql_string_isEmpty(z8_text_field_sql(self)));
 
     enum iif = z8_bool_field_name ~ ".m_IIF"w;
     z8_native_bind(iif, &z8_bool_field_iif!z8_sql_bool_iif);
