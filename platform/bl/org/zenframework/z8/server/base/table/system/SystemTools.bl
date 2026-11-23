@@ -1,5 +1,6 @@
 import org.zenframework.z8.base.form.Desktop;
 import org.zenframework.z8.base.table.SchemaGenerator;
+import org.zenframework.z8.server.base.table.system.SystemToolsExtensions;
 import org.zenframework.z8.server.base.table.system.view.FilesView;
 import org.zenframework.z8.server.base.table.system.view.SequencesView;
 import org.zenframework.z8.server.base.table.system.view.TablesView;
@@ -8,15 +9,19 @@ import org.zenframework.z8.server.base.table.system.view.RoleTableAccessView;
 import org.zenframework.z8.server.base.table.system.view.UsersView;
 import org.zenframework.z8.server.base.table.system.view.RuntimeView;
 
-// Local system tools; further views can be added in the original's order.
 [request] [entry] [displayName "$SystemTools.title$"]
 public class SystemTools extends Desktop {
-    UsersView users;
-    RoleTableAccessView roles;
-    JobsView jobs;
-    TablesView tables;
-    SequencesView sequences;
-    FilesView files;
+    [systemTool "100"] UsersView users;
+    [systemTool "200"] RoleTableAccessView roles;
+    [systemTool "300"] JobsView jobs;
+    [systemTool "400"] TablesView tables;
+    [systemTool "500"] SequencesView sequences;
+    [systemTool "600"] FilesView files;
     RuntimeView runtime;
     [displayName "$Generator.displayName$"] SchemaGenerator generator;
+
+    protected void constructor() {
+        super.constructor();
+        SystemToolsExtensions.compose(this, objects);
+    }
 }

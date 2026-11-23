@@ -1,0 +1,37 @@
+// Compose the registry's system tools with the built-in members of SystemTools.
+private bool z8_system_tools_schema_current(Z8RuntimeRegistry registry) {
+    auto backend = z8_connection_current_backend();
+    if (backend is null) return false;
+    auto saved = z8_settings_read(z8_guid_create_name("system.version"w));
+    if (saved is null) return false;
+    auto provider = cast(IZ8RuntimeVersionSource)backend;
+    auto current = provider is null ? z8_runtime_version(registry) : provider.currentRuntimeVersion();
+    return saved == current.number;
+}
+
+private void z8_system_tools_compose(Z8Object panel, Z8ObjectArray!Z8Object members) {
+    auto registry = z8_runtime_get_registry();
+    if (registry is null) return;
+    auto tools = registry.systemTools();
+    if (!tools.length || !z8_system_tools_schema_current(registry)) return;
+
+    long position;
+    foreach (index, tool; tools) {
+        while (position < members.z8_size()) {
+            auto order = members.z8_get(position).z8_get_attribute("systemTool"w);
+            if (order is null || z8_system_tool_index(order) > tool.index) break;
+            ++position;
+        }
+        auto member = cast(Z8Object)tool.runtimeType.create();
+        if (member is null) throw new Exception("cannot instantiate system tool: " ~ tool.classId.to!string);
+        member.z8_set_container(panel);
+        member.z8_set_index("systemTool"w ~ index.to!wstring);
+        member.z8_init_type_attributes();
+        members.z8_add(position++, member);
+    }
+    foreach (ordinal; 0 .. members.z8_size()) members.z8_get(ordinal).z8_set_ordinal(ordinal);
+}
+
+shared static this() {
+    z8_native_bind("org.zenframework.z8.server.base.table.system.SystemToolsExtensions.m_compose"w, &z8_system_tools_compose);
+}

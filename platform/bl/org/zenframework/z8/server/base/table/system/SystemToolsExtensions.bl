@@ -1,0 +1,6 @@
+import org.zenframework.z8.lang.Object;
+
+[native "org.zenframework.z8.server.base.table.system.SystemToolsExtensions"]
+public class SystemToolsExtensions {
+    public static void compose(Object panel, Object[] members);
+}

@@ -98,6 +98,7 @@ package enum string runtimeSource = import("z8_core_runtime.txt") ~ import("z8_n
     import("z8_user_roles_runtime.txt") ~ "\n" ~
     import("z8_user_entries_runtime.txt") ~ "\n" ~
     import("z8_registry_runtime.txt") ~ "\n" ~
+    import("z8_system_tools_runtime.txt") ~ "\n" ~
     import("z8_privileges_runtime.txt") ~ "\n" ~
     import("z8_request_query_read_runtime.txt") ~ "\n" ~
     import("z8_pdf_export_runtime.txt") ~ "\n" ~

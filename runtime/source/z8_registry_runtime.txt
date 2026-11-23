@@ -51,15 +51,20 @@ struct Z8RuntimeRegistration {
     Z8RuntimeFieldRegistration[] fields;
     private TypeInfo_Class runtimeType;
 }
+struct Z8SystemToolRegistration {
+    wstring classId;
+    int index;
+    private TypeInfo_Class runtimeType;
+}
 struct Z8VersionRecord {
     Z8Guid id;
     wstring classId, name, displayName, controlSum;
 }
 struct Z8RuntimeVersion { wstring number; Z8VersionRecord[] details; }
-private bool z8_is_system_tools(Z8Object value) {
+private bool z8_is_system_tools(TypeInfo_Class type) {
     import std.string : lastIndexOf;
     enum className = "org.zenframework.z8.server.base.table.system.SystemTools";
-    for (auto type = value.classinfo; type !is null; type = type.base) {
+    for (; type !is null; type = type.base) {
         auto dot = type.name.lastIndexOf('.');
         auto symbol = dot < 0 ? type.name : type.name[dot + 1 .. $];
         if (z8_object_class_symbol_name(symbol, dot < 0 ? "" : type.name[0 .. dot]) == className) return true;
@@ -84,10 +89,9 @@ Z8RuntimeVersion z8_runtime_version(Z8RuntimeRegistry registry, Z8Object[] addit
         auto classId = table.z8_class_id();
         objects[classId] = z8_object_new_instance(classId);
     }
-    foreach (entry; registry.entries()) {
-        auto object = z8_object_new_instance(entry.classId);
-        if (!z8_is_system_tools(object)) objects[entry.classId] = object;
-    }
+    // Constructing a SystemTools panel can itself check this version.
+    foreach (entry; registry.entries())
+        if (!z8_is_system_tools(entry.runtimeType)) objects[entry.classId] = z8_object_new_instance(entry.classId);
     auto names = objects.keys;
     sort(names);
     Z8RuntimeVersion result;
@@ -208,8 +212,17 @@ shared static this() {
     z8_native_bind("org.zenframework.z8.server.base.table.system.view.RuntimeVersionData.m_read"w, &z8_runtime_version_view_data);
     z8_native_bind("org.zenframework.z8.server.base.table.system.view.RuntimeVersionData.m_export"w, &z8_runtime_version_export);
 }
+private int z8_system_tool_index(wstring value) {
+    if (!value.length || value[$ - 1] == 'L' || value[$ - 1] == 'l') return 1000;
+    try {
+        auto index = z8_int_parse(value);
+        if (index >= int.min && index <= int.max) return cast(int)index;
+    } catch (Exception) {}
+    return 1000;
+}
 class Z8RuntimeRegistry {
     private Z8RuntimeRegistration[] tableEntries, requestEntries, jobEntries, entryEntries, executableEntries, namedEntries;
+    private Z8SystemToolRegistration[] systemToolEntries;
     private TypeInfo_Class securityLogType;
     private wstring securityLogClassId;
     private Z8Object[wstring] namedSingletons;
@@ -271,6 +284,28 @@ class Z8RuntimeRegistry {
         add(jobEntries, entry, false);
     }
     void registerEntry(Z8Object entry) { add(entryEntries, descriptor(entry, false), false); }
+    void registerSystemToolType(wstring classId, TypeInfo_Class runtimeType, wstring index) {
+        if (!classId.length || runtimeType is null || !typeid(Z8Object).isBaseOf(runtimeType))
+            throw new Exception("invalid system tool registration");
+        auto entry = Z8SystemToolRegistration(classId.idup, z8_system_tool_index(index), runtimeType);
+        synchronized (mutex) {
+            foreach (existing; systemToolEntries)
+                if (existing.classId == classId || runtimeType.isBaseOf(existing.runtimeType)) return;
+            foreach (i, existing; systemToolEntries) if (existing.runtimeType.isBaseOf(runtimeType)) {
+                systemToolEntries = systemToolEntries[0 .. i] ~ systemToolEntries[i + 1 .. $];
+                break;
+            }
+            systemToolEntries ~= entry;
+        }
+    }
+    Z8SystemToolRegistration[] systemTools() {
+        import std.algorithm.mutation : SwapStrategy;
+        import std.algorithm.sorting : sort;
+        Z8SystemToolRegistration[] result;
+        synchronized (mutex) result = systemToolEntries.dup;
+        sort!((left, right) => left.index < right.index, SwapStrategy.stable)(result);
+        return result;
+    }
     void registerSecurityLog(Z8Object log) {
         log = z8_nonnull(log);
         registerSecurityLogType(log.z8_class_id(), log.classinfo);

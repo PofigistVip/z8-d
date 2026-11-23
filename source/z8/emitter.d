@@ -1865,7 +1865,7 @@ package GeneratedModule[] emitProjectModules(Program[] programs, string[string] 
     foreach (program; programs) if (!external(program) && program.lexicalOwner is null && !program.isEnum && !isPrimaryClass(program) &&
         (directAttribute(program, "generatable") || inheritedAttribute(program, "request") ||
          directAttribute(program, "job") || directAttribute(program, "entry") || directAttribute(program, "log") ||
-         inheritedAttribute(program, "name"))) registrations ~= program;
+         inheritedAttribute(program, "name") || inheritedAttribute(program, "systemTool"))) registrations ~= program;
     if (registrations.length || (options !is null && (options.libraryOutput || options.libraryPrefixes.length))) {
         string body = "void z8_register_project(Z8RuntimeRegistry registry) {\nbool[wstring] visited;\nz8_register_project_tree(registry, visited);\n}\n" ~
             "void z8_register_project_tree(Z8RuntimeRegistry registry, ref bool[wstring] visited) {\nregistry = z8_nonnull(registry);\n";
@@ -1879,6 +1879,7 @@ package GeneratedModule[] emitProjectModules(Program[] programs, string[string] 
                 body ~= "z8_link_generated_class(typeid(" ~ program.emittedName ~ "));\n";
         }
         foreach (program; registrations) {
+            auto classId = program.isNative ? program.nativeName : program.qualifiedName.replace("$", ".").to!wstring;
             auto named = inheritedAttribute(program, "name") && !directAttribute(program, "generatable") &&
                 !inheritedAttribute(program, "executable");
             auto executable = !directAttribute(program, "generatable") && inheritedAttribute(program, "name") &&
@@ -1895,15 +1896,15 @@ package GeneratedModule[] emitProjectModules(Program[] programs, string[string] 
                     "if (request !is null && (!request.length || z8_str_compareNoCase(request, \"true\"w) == 0)) registry.registerRequest(value);\n";
             if (directAttribute(program, "job")) body ~= "registry.registerJob(value);\n";
             if (directAttribute(program, "entry")) body ~= "registry.registerEntry(value);\n";
-            if (directAttribute(program, "log")) {
-                auto classId = program.isNative ? program.nativeName : program.qualifiedName.replace("$", ".").to!wstring;
+            if (directAttribute(program, "log"))
                 body ~= "registry.registerSecurityLogType(" ~ emitRawWStringLiteral(classId) ~ ", typeid(" ~ program.emittedName ~ "));\n";
-            }
+            if (inheritedAttribute(program, "systemTool"))
+                body ~= "registry.registerSystemToolType(" ~ emitRawWStringLiteral(classId) ~ ", typeid(" ~ program.emittedName ~ "), " ~
+                    emitAttributeValue(inheritedAttributeValue(program, "systemTool")) ~ ");\n";
             if (executable)
                 body ~= "auto executableName = value.z8_get_attribute(\"name\"w);\n" ~
                     "if (executableName !is null && executableName.length) registry.registerExecutable(value);\n";
             if (named) {
-                auto classId = program.isNative ? program.nativeName : program.qualifiedName.replace("$", ".").to!wstring;
                 body ~= "auto namedName = " ~ emitAttributeValue(inheritedAttributeValue(program, "name")) ~ ";\n" ~
                     "if (namedName.length) registry.registerNamedType(namedName, " ~ emitRawWStringLiteral(classId) ~
                     ", typeid(" ~ program.emittedName ~ "));\n";
