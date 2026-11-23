@@ -53,6 +53,7 @@ package enum string runtimeSource = import("z8_core_runtime.txt") ~ import("z8_n
     import("z8_json_fields_runtime.txt") ~ "\n" ~
     import("z8_json_object_runtime.txt") ~ "\n" ~
     import("z8_json_array_runtime.txt") ~ "\n" ~
+    import("z8_json_filter_runtime.txt") ~ "\n" ~
     import("z8_json_path_runtime.txt") ~ "\n" ~
     import("z8_json_util_runtime.txt") ~ "\n" ~
     import("z8_eval_runtime.txt") ~ "\n" ~

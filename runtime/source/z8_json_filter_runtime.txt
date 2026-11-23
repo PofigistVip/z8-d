@@ -1,0 +1,51 @@
+// Native adapter for org.zenframework.z8.server.base.json.Json.getFilter.
+private wstring z8_json_filter_encode(Z8Array!Z8Primary values) {
+    auto items = new Z8JsonPrimaryValue[z8_nonnull(values).z8_size()];
+    wstring[size_t] fileJson;
+    foreach (index, ref item; items) {
+        auto value = values.z8_get(cast(long)index);
+        // Preserve the Java file object's key order inside the encoded array.
+        if (value !is null && value.kind == Z8PrimaryKind.file)
+            fileJson[index] = z8_file_to_string(value.fileValue);
+        else
+            item = z8_json_from_primary(value);
+    }
+
+    wstring result = "["w;
+    try {
+        foreach (index, ref item; items) {
+            if (index) result ~= ","w;
+            if (auto file = index in fileJson) result ~= *file;
+            else result ~= z8_json_render_item(item.value, item.hasDecimal ? &item.decimalValue : null, item.child);
+        }
+    } catch (Exception) {
+        // Java JsonArray.toString returns null on a serialization error, which string wraps as empty.
+        return z8_string_new(""w);
+    }
+    return result ~ "]"w;
+}
+
+private Z8Object z8_json_get_filter(Field, Value)(Field field, wstring op, Value value) {
+    static if (is(Value == Z8Primary)) auto operand = value;
+    else auto operand = z8_primary_box(z8_json_filter_encode(value));
+    static if (is(Field == wstring)) auto property = field;
+    else auto property = z8_object_id(field);
+
+    auto filter = z8_native_new(z8_json_object_name);
+    z8_json_object_set_primary(filter, "property"w, z8_primary_box(property));
+    z8_json_object_set_primary(filter, "operator"w, z8_primary_box(op));
+    return z8_json_object_set_primary(filter, "value"w, operand);
+}
+
+shared static this() {
+    import std.meta : AliasSeq;
+    enum name = "org.zenframework.z8.server.base.json.Json.m_getFilter"w;
+    static foreach (Field; AliasSeq!(wstring, Z8Object)) {
+        static foreach (Value; AliasSeq!(Z8Primary, Z8Array!Z8Primary)) {
+            z8_native_bind(name, (Field field, Value value) => z8_json_get_filter(field, "eq"w, value));
+            z8_native_bind(name, &z8_json_get_filter!(Field, Value));
+            // Java accepts andOr but never stores it in the filter.
+            z8_native_bind(name, (Field field, wstring op, Value value, wstring andOr) => z8_json_get_filter(field, op, value));
+        }
+    }
+}

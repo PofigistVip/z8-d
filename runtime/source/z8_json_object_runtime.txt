@@ -104,6 +104,11 @@ private wstring z8_json_render(JSONValue value) {
             return result ~ "}"w;
     }
 }
+private wstring z8_json_render_item(JSONValue value, Z8Decimal* decimalValue, Object child) {
+    if (child !is null) return z8_json_render_state(child);
+    if (decimalValue !is null) return z8_json_number_text(z8_json_bigdecimal_text(*decimalValue)).to!wstring;
+    return z8_json_render(value);
+}
 private wstring z8_json_object_render_state(Z8JsonObjectState state) {
     wstring result = "{"w;
     bool first = true;
@@ -112,8 +117,7 @@ private wstring z8_json_object_render_state(Z8JsonObjectState state) {
         first = false;
         auto decimalValue = key in state.decimals;
         auto child = key in state.children;
-        result ~= z8_json_quote(key.to!wstring) ~ ":"w ~
-            (child !is null ? z8_json_render_state(*child) : decimalValue is null ? z8_json_render(value) : z8_json_number_text(z8_json_bigdecimal_text(*decimalValue)).to!wstring);
+        result ~= z8_json_quote(key.to!wstring) ~ ":"w ~ z8_json_render_item(value, decimalValue, child is null ? null : *child);
     }
     return result ~ "}"w;
 }

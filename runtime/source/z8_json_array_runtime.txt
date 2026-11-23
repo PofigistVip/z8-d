@@ -66,7 +66,7 @@ private wstring z8_json_array_render_state(Z8JsonArrayState state) {
         if (position) result ~= ","w;
         auto decimalValue = position in state.decimals;
         auto child = position in state.children;
-        result ~= child !is null ? z8_json_render_state(*child) : decimalValue is null ? z8_json_render(value) : z8_json_number_text(z8_json_bigdecimal_text(*decimalValue)).to!wstring;
+        result ~= z8_json_render_item(value, decimalValue, child is null ? null : *child);
     }
     return result ~ "]"w;
 }
