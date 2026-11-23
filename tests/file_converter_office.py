@@ -33,10 +33,22 @@ public class OfficeProbe {
     public static file convertWithOptions(file source, file target, string[string] options) { return FileConverter.convert(source, target, options); }
     public static file convertBinary(binary source, string extension, file target) { return FileConverter.convert(source, extension, target); }
     public static file convertUnknown(binary source, file target) { return FileConverter.convert(source, target); }
+    public static file convertUnknownWithOptions(binary source, file target, string[string] options) {
+        return FileConverter.convert(source, target, options);
+    }
+    public static file convertBinaryWithOptions(binary source, string extension, file target, string[string] options) {
+        return FileConverter.convert(source, extension, target, options);
+    }
 }
 ''', encoding="utf-8")
     subprocess.run([str(compiler), "project", str(source), str(generated)], check=True)
     (temp / "source.txt").write_text("Hello from Z8. Привет!", encoding="utf-8")
+    reset_sources = {
+        "original.rtf": rb"{\rtf1\ansi Original document from Z8}",
+        "replacement.rtf": rb"{\rtf1\ansi Replacement document from Z8}",
+    }
+    for name, contents in reset_sources.items():
+        (temp / name).write_bytes(contents)
     (temp / "message.eml").write_bytes(
         b'From: sender@example.com\r\nSubject: =?UTF-8?B?0J/RgNC40LLQtdGC?=\r\n'
         b'MIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary="part"\r\n\r\n'
@@ -62,12 +74,56 @@ public class OfficeProbe {
 import z8.runtime;
 import z8gen.OfficeProbe;
 import std.conv : to;
+import std.file : copy, read;
 import std.path : buildPath;
 import std.algorithm.searching : canFind;
 import std.array : replicate;
 import core.thread : Thread;
+
+alias Probe = Z8p_4F666669636550726F6265;
+
+void checkBinaryReset(string directory) {
+    auto first = cast(ubyte[]) read(buildPath(directory, "original.rtf"));
+    auto second = cast(ubyte[]) read(buildPath(directory, "replacement.rtf"));
+    auto cachedPath = buildPath(directory, "result", "cached.docx");
+    auto cached = z8_file_from_path(cachedPath.to!wstring);
+    auto emptyOptions = new Z8StringMap();
+    assert(z8_file_exists(Probe.m_convertUnknownWithOptions(new Z8Binary(first.dup), cached, emptyOptions)));
+    auto original = cast(ubyte[]) read(cachedPath);
+    copy(cachedPath, buildPath(directory, "result", "cached-original.docx"));
+
+    auto noReset = new Z8StringMap();
+    noReset.z8_add("reset"w, "false"w);
+    auto absentReset = new Z8StringMap();
+    absentReset.z8_add("unrelated"w, "ignored"w);
+    auto emptyReset = new Z8StringMap();
+    emptyReset.z8_add("reset"w, ""w);
+    foreach (state, parameters; ["reset=false": noReset, "reset absent": absentReset,
+            "reset empty": emptyReset, "empty map": emptyOptions, "null map": null]) {
+        auto source = new Z8Binary(second.dup);
+        assert(z8_file_exists(Probe.m_convertUnknownWithOptions(source, cached, parameters)));
+        assert(cast(ubyte[]) read(cachedPath) == original, state ~ " replaced the cached DOCX");
+        assert(source.data == second, state ~ " changed the source bytes");
+    }
+
+    auto reset = new Z8StringMap();
+    reset.z8_add("reset"w, "true"w);
+    auto source = new Z8Binary(second.dup);
+    assert(z8_file_exists(Probe.m_convertUnknownWithOptions(source, cached, reset)));
+    assert(cast(ubyte[]) read(cachedPath) != original, "reset=true kept the cached DOCX");
+    assert(source.data == second);
+
+    auto explicitPath = buildPath(directory, "result", "explicit-reset.docx");
+    copy(buildPath(directory, "result", "cached-original.docx"), explicitPath);
+    auto explicitTarget = z8_file_from_path(explicitPath.to!wstring);
+    auto explicitSource = new Z8Binary(second.dup);
+    assert(z8_file_exists(Probe.m_convertBinaryWithOptions(explicitSource, "rtf"w, explicitTarget, reset)));
+    assert(cast(ubyte[]) read(explicitPath) != original);
+    assert(explicitSource.data == second);
+}
+
 void main(string[] args) {
-    alias P = Z8p_4F666669636550726F6265;
+    alias P = Probe;
     z8_server_config_replace(["office.home"w: args[2].to!wstring]);
     auto input = z8_file_from_path(buildPath(args[1], "source.txt").to!wstring);
     auto document = z8_file_from_path(buildPath(args[1], "result", "документ.docx").to!wstring);
@@ -98,6 +154,7 @@ void main(string[] args) {
     assert(z8_file_exists(P.m_convertBinary(rtf, "rtf"w, binaryOutput)));
     auto inferred = z8_file_from_path(buildPath(args[1], "result", "inferred.odt").to!wstring);
     assert(z8_file_exists(P.m_convertUnknown(z8_file_to_binary(document), inferred)));
+    checkBinaryReset(args[1]);
     auto image = z8_file_from_path(buildPath(args[1], "image.png").to!wstring);
     auto imagePdf = z8_file_from_path(buildPath(args[1], "result", "image.pdf").to!wstring);
     assert(z8_file_exists(P.m_convert(image, imagePdf)));
@@ -141,6 +198,16 @@ void main(string[] args) {
         assert b"Z8 binary" in document.read("content.xml")
     with zipfile.ZipFile(temp / "result" / "inferred.odt") as document:
         assert b"Hello from Z8" in document.read("content.xml")
+    for name, expected, unexpected in [
+        ("cached-original.docx", b"Original document from Z8", b"Replacement document from Z8"),
+        ("cached.docx", b"Replacement document from Z8", b"Original document from Z8"),
+        ("explicit-reset.docx", b"Replacement document from Z8", b"Original document from Z8"),
+    ]:
+        with zipfile.ZipFile(temp / "result" / name) as document:
+            xml = document.read("word/document.xml")
+            assert expected in xml and unexpected not in xml, name
+    for name, contents in reset_sources.items():
+        assert (temp / name).read_bytes() == contents, name
     image_pdf = (temp / "result" / "image.pdf").read_bytes()
     assert image_pdf.startswith(b"%PDF-") and b"/Subtype/Image" in image_pdf
     image_archive = (temp / "result" / "image-archive.pdf").read_bytes()
