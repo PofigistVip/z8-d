@@ -13,6 +13,13 @@ IZ8DatabaseCatalog z8_database_set_catalog(IZ8DatabaseCatalog catalog) {
     auto previous = z8_database_catalog; z8_database_catalog = catalog; return previous;
 }
 private enum z8_database_name = "org.zenframework.z8.server.base.sql.Database"w;
+private alias Z8DatabaseSchemaKey = Z8NativeStaticString!(z8_database_name, "Schema"w, "schema"w);
+private alias Z8DatabaseUserKey = Z8NativeStaticString!(z8_database_name, "User"w, "user"w);
+private alias Z8DatabasePasswordKey = Z8NativeStaticString!(z8_database_name, "Password"w, "password"w);
+private alias Z8DatabaseConnectionKey = Z8NativeStaticString!(z8_database_name, "Connection"w, "connection"w);
+private alias Z8DatabaseDriverKey = Z8NativeStaticString!(z8_database_name, "Driver"w, "driver"w);
+private alias Z8DatabaseCharsetKey = Z8NativeStaticString!(z8_database_name, "Charset"w, "charset"w);
+
 private class Z8DatabaseState {
     Z8DatabaseDescriptor descriptor;
     IZ8DatabaseCatalog catalog;
@@ -73,15 +80,22 @@ private Z8Object z8_database_connection(Z8Object self) { return z8_connection_wr
 private Z8Object z8_database_to_json(Z8Object self) {
     auto info = z8_database_state(self).descriptor;
     auto json = z8_native_new(z8_json_object_name);
-    z8_json_object_set_primary(json, "schema"w, z8_primary_box(info.schema));
-    z8_json_object_set_primary(json, "user"w, z8_primary_box(info.user));
-    z8_json_object_set_primary(json, "password"w, z8_primary_box(info.password));
-    z8_json_object_set_primary(json, "connection"w, z8_primary_box(info.connection));
-    z8_json_object_set_primary(json, "driver"w, z8_primary_box(info.driver));
-    z8_json_object_set_primary(json, "charset"w, z8_primary_box(z8_database_charset(info.charset)));
+    z8_json_object_set_primary(json, Z8DatabaseSchemaKey.value, z8_primary_box(info.schema));
+    z8_json_object_set_primary(json, Z8DatabaseUserKey.value, z8_primary_box(info.user));
+    z8_json_object_set_primary(json, Z8DatabasePasswordKey.value, z8_primary_box(info.password));
+    z8_json_object_set_primary(json, Z8DatabaseConnectionKey.value, z8_primary_box(info.connection));
+    z8_json_object_set_primary(json, Z8DatabaseDriverKey.value, z8_primary_box(info.driver));
+    z8_json_object_set_primary(json, Z8DatabaseCharsetKey.value, z8_primary_box(z8_database_charset(info.charset)));
     return json;
 }
 void z8_bind_builtin_database() {
+    Z8DatabaseSchemaKey.bind();
+    Z8DatabaseUserKey.bind();
+    Z8DatabasePasswordKey.bind();
+    Z8DatabaseConnectionKey.bind();
+    Z8DatabaseDriverKey.bind();
+    Z8DatabaseCharsetKey.bind();
+
     enum prefix = z8_database_name ~ ".m_"w;
     z8_native_bind(prefix ~ "get"w, &z8_database_get);
     z8_native_bind(prefix ~ "fromJson"w, &z8_database_from_string);

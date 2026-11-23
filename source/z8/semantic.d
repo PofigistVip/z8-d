@@ -1158,6 +1158,7 @@ class Checker {
                     if (!accessible((*field).owner, (*field).isPublic, (*field).isProtected)) fail("field is not accessible", e.token);
                     if (staticContext && !(*field).isStatic) fail("instance field in static context", e.token);
                     e.isField = true;
+                    e.resolvedField = *field;
                     if ((*field).isStatic) e.targetClass = (*field).owner.emittedName;
                     if (hasObjectClass((*field).type)) e.objectClass = (*field).objectClass;
                     if (hasMapKeyClass((*field).type)) e.keyObjectClasses = (*field).keyObjectClasses;
@@ -1290,6 +1291,7 @@ class Checker {
                     if (staticField is null) fail("unknown field '" ~ e.token.text ~ "'", e.token);
                     if (!staticField.isStatic) fail("instance field cannot be accessed on a class", e.token);
                     if (!accessible(staticField.owner, staticField.isPublic, staticField.isProtected)) fail("field is not accessible", e.token);
+                    e.resolvedField = staticField;
                     e.targetClass = staticField.owner.emittedName;
                     if (hasObjectClass(staticField.type))
                         e.objectClass = staticField.objectClass !is null ? staticField.objectClass : resolveClass(staticField.owner, staticField.objectName, staticField.name);
@@ -1327,6 +1329,7 @@ class Checker {
                 auto field = lookupField(e.left.objectClass, e.token.text);
                 if (field is null) fail("unknown field '" ~ e.token.text ~ "'", e.token);
                 if (!accessible(field.owner, field.isPublic, field.isProtected)) fail("field is not accessible", e.token);
+                e.resolvedField = field;
                 if (field.isStatic) {
                     e.targetClass = field.owner.emittedName;
                     e.staticInstanceField = e.left.kind != ExprKind.superRef;
@@ -2814,6 +2817,9 @@ class Checker {
                 if (variableType == ValueType.nullableString) variableType = ValueType.stringType;
                 if (isOptionalPrimitive(variableType)) variableType = optionalBaseType(variableType);
                 if (s.target.enumConstant) fail("enum constants cannot be assigned", s.token);
+                auto field = s.target.resolvedField;
+                if (field !is null && field.isStatic && field.declaredFinal && field.owner.isNative)
+                    fail("cannot assign to a final native field", s.token);
                 if (variableType == ValueType.selfType && s.assignmentOperator != "=") {
                     auto token = s.token;
                     token.text = s.assignmentOperator[0 .. $ - 1];

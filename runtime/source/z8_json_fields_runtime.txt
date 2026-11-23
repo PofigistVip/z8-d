@@ -1,0 +1,33 @@
+// Static BL fields of org.zenframework.z8.server.base.json.Json.
+private void z8_bind_builtin_json_fields() {
+    enum owner = "org.zenframework.z8.server.base.json.Json"w;
+    // The Java protocol uses the field names as values, including the legacy fields.
+    static foreach (member; [
+        "eventId"w, "id"w, "index"w, "request"w, "sessionId"w, "serverId"w, "service"w, "retry"w,
+        "upload"w, "user"w, "name"w, "displayName"w, "login"w, "password"w, "newPassword"w,
+        "components"w, "settings"w, "isQuery"w, "isJob"w, "isSection"w, "info"w, "messages"w, "get"w,
+        "send"w, "users"w, "recipient"w, "sender"w, "requestId"w, "requestUrl"w, "formToOpen"w,
+        "formId"w, "message"w, "success"w, "status"w, "serverType"w, "aggregation"w, "readOnly"w,
+        "writeAccess"w, "deleteAccess"w, "importAccess"w, "visible"w, "hidden"w, "hidable"w, "width"w,
+        "height"w, "length"w, "size"w, "lines"w, "stretch"w, "priority"w, "required"w, "period"w,
+        "min"w, "max"w, "row"w, "column"w, "items"w, "columnWidth"w, "labelWidth"w, "link"w,
+        "editWith"w, "editWithText"w, "grid"w, "tree"w, "parentsSelectable"w, "key"w, "field"w,
+        "value"w, "type"w, "query"w, "table"w, "external"w, "internal"w, "queryId"w, "recordId"w,
+        "parentId"w, "anchor"w, "anchorPolicy"w, "lookupFields"w, "ids"w, "property"w, "record"w,
+        "lookup"w, "sort"w, "groupBy"w, "totalsBy"w, "dir"w, "direction"w, "groupDir"w, "groupValue"w,
+        "groups"w, "filterBy"w, "filter"w, "quickFilter"w, "logical"w, "where"w, "and"w, "or"w,
+        "expressions"w, "primaryKey"w, "parentKey"w, "children"w, "lockKey"w, "attachments"w,
+        "action"w, "data"w, "summaryData"w, "totalsData"w, "command"w, "format"w, "report"w,
+        "options"w, "pageFormat"w, "pageOrientation"w, "leftMargin"w, "rightMargin"w, "topMargin"w,
+        "bottomMargin"w, "detailRowHeight"w, "detailVertAlign"w, "total"w, "start"w, "finish"w,
+        "limit"w, "count"w, "log"w, "file"w, "files"w, "source"w, "target"w, "image"w, "time"w,
+        "fields"w, "sections"w, "controls"w, "actions"w, "columns"w, "backwards"w, "commands"w,
+        "parameters"w, "reports"w, "collapseGroups"w, "showTotals"w, "viewMode"w, "fieldsToShow"w,
+        "chartType"w, "chartSeries"w, "style"w, "color"w, "background"w, "bold"w, "jobId"w, "done"w,
+        "totalWork"w, "worked"w, "feedback"w, "text"w, "align"w, "description"w, "label"w, "header"w,
+        "colSpan"w, "rowSpan"w, "showLabel"w, "icon"w, "help"w, "expanded"w, "loaded"w, "leaf"w,
+    ])
+        Z8NativeStaticString!(owner, member).bind();
+}
+
+shared static this() { z8_bind_builtin_json_fields(); }

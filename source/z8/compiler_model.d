@@ -66,6 +66,7 @@ class Expression {
     NullableStringMode nullableStringMode;
     bool nullableStringReceiver, nullableStringLeft, nonNullStringResult;
     bool enumConstant;
+    Field resolvedField;
     bool optionalRequired, optionalNullComparison, optionalNullOnLeft, optionalWrap;
     bool optionalIntBinary, optionalIntLeft, optionalIntRight;
     bool optionalIntReceiver, optionalIntUnary, optionalElvis, optionalMixedIntDecimal, optionalMixedIntOnLeft;

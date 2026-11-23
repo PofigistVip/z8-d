@@ -227,6 +227,15 @@ private Z8Primary z8_entity_parser_get_array_value(Z8Object json, Z8Optional!lon
     return z8_entity_parser_get_json_value(value, type, true);
 }
 void z8_bind_builtin_entity_parser() {
+    Z8NativeStaticString!(z8_entity_parser_name, "String"w, "string"w).bind();
+    Z8NativeStaticString!(z8_entity_parser_name, "Integer"w, "integer"w).bind();
+    Z8NativeStaticString!(z8_entity_parser_name, "Decimal"w, "decimal"w).bind();
+    Z8NativeStaticString!(z8_entity_parser_name, "Boolean"w, "boolean"w).bind();
+    Z8NativeStaticString!(z8_entity_parser_name, "Datespan"w, "datespan"w).bind();
+    Z8NativeStaticString!(z8_entity_parser_name, "Guid"w, "guid"w).bind();
+    Z8NativeStaticString!(z8_entity_parser_name, "Date"w, "date"w).bind();
+    Z8NativeStaticString!(z8_entity_parser_name, "Json"w, "json"w).bind();
+
     enum p = z8_entity_parser_name ~ ".m_"w;
     z8_native_bind(p ~ "getRegistry"w, &z8_entity_parser_get_registry); z8_native_bind(p ~ "setRegistry"w, &z8_entity_parser_set_registry);
     z8_native_bind(p ~ "getEntity"w, &z8_entity_parser_get_entity); z8_native_bind(p ~ "setEntity"w, &z8_entity_parser_set_entity);

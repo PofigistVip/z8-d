@@ -161,7 +161,17 @@ private Z8File z8_file_converter_docx_file(Z8File source, Z8File target) {
     return z8_file_converter_binary(input, target);
 }
 void z8_bind_builtin_file_converter() {
-    enum prefix = "org.zenframework.z8.server.base.file.FileConverter.m_"w;
+    enum owner = "org.zenframework.z8.server.base.file.FileConverter"w;
+    Z8NativeStaticString!(owner, "Background"w, "background"w).bind();
+    Z8NativeStaticString!(owner, "Reset"w, "reset"w).bind();
+    Z8NativeStaticString!(owner, "Format"w, "format"w).bind();
+    Z8NativeStaticString!(owner, "PDFX"w, "PDF/X"w).bind();
+    Z8NativeStaticString!(owner, "PDFX1A2001"w, "PDF/X-1a:2001"w).bind();
+    Z8NativeStaticString!(owner, "PDFX32002"w, "PDF/X-3:2002"w).bind();
+    Z8NativeStaticString!(owner, "PDFA1A"w, "PDF/A-1a"w).bind();
+    Z8NativeStaticString!(owner, "PDFA1B"w, "PDF/A-1b"w).bind();
+
+    enum prefix = owner ~ ".m_"w;
     z8_native_bind(prefix ~ "getExtension"w, &z8_file_converter_extension);
     z8_native_bind(prefix ~ "getExtension"w, &z8_file_converter_file_extension);
     z8_native_bind(prefix ~ "isPdfExtension"w, &z8_file_converter_pdf);
